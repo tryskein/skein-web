@@ -304,7 +304,10 @@ spellings are shown below; the environment form is the one used in deployments.
   application, with a plain `400`. `/healthz`, `/ready` and `/metrics` never go
   through the check — probes reach the pod by its address. The list covers only
   skein-web's own paths: programmatic clients (`/mcp`, `/agent/v1`) are served by
-  skein-api's MCP listener, which does not check the host.
+  skein-api's MCP listener, which does not apply this list. The MCP SDK's
+  DNS-rebinding protection stays on there: it answers `403` when the connection's
+  local address is a loopback address and `Host` is neither `localhost` nor a
+  loopback address.
 - **Required:** no · **Default:** empty · **Format:** comma-separated host
   names, e.g. `skein.example.com,skein.internal.example.com`. Spaces around
   entries are dropped and empty entries between commas are ignored. An entry is
