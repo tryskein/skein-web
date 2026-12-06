@@ -2,6 +2,17 @@
 
 All notable changes to **skein-web** (.NET 10 BFF / API gateway).
 
+## [2.2.0] - 2026-12-06
+
+- The MCP and task-monitor proxies are removed: `/mcp`, `/agent/v1` and the OAuth protected-resource documents are served by skein-api's MCP listener directly. skein-web now serves only the browser (sk-907.3).
+
+### Upgrade notes
+
+- **Kubernetes or your own ingress:** routes that send `/mcp`, `/agent/v1` or `/.well-known/oauth-protected-resource*` to skein-web must point at skein-api port 5104 before this version rolls out; see the skein-api 2.4.0 notes and umbrella `DEPLOYMENT-NOTES.md`, section 6 (sk-907.3).
+- Upgrade together with skein-api 2.4.0 and skein-frontend 2.3.0 (sk-907.3).
+- `SKEIN_MCP_UPSTREAM_HEADERS_TIMEOUT_SECONDS` is removed; a value still set is ignored (sk-907.3).
+- `SKEIN_ALLOWED_HOSTS` now covers only skein-web's own paths, not `/mcp` and `/agent/v1` (sk-907.3).
+
 ## [2.1.1] - 2026-11-25
 
 - Fixed: skein-web did not start behind Redis Sentinel while Sentinel
