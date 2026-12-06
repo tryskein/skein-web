@@ -180,14 +180,10 @@ internal sealed class StubSkeinApi : IAsyncDisposable
     private readonly WebApplication _app;
     private int _provision;
     private int _me;
-    private int _agent;
-    private int _mcp;
 
     public string Url { get; }
     public int Provisions => Volatile.Read(ref _provision);
     public int MeCalls => Volatile.Read(ref _me);
-    public int AgentCalls => Volatile.Read(ref _agent);
-    public int McpCalls => Volatile.Read(ref _mcp);
 
     private StubSkeinApi(WebApplication app, string url)
     {
@@ -235,16 +231,6 @@ internal sealed class StubSkeinApi : IAsyncDisposable
             using var doc = await System.Text.Json.JsonDocument.ParseAsync(ctx.Request.Body);
             var username = doc.RootElement.GetProperty("username").GetString()!;
             return Results.Json(User(username));
-        });
-        app.Map("/agent/v1/{**rest}", () =>
-        {
-            Interlocked.Increment(ref self!._agent);
-            return Results.Json(new { ok = true });
-        });
-        app.Map("/mcp", () =>
-        {
-            Interlocked.Increment(ref self!._mcp);
-            return Results.Json(new { ok = true });
         });
         await app.StartAsync();
         self = new StubSkeinApi(app, app.Urls.First());

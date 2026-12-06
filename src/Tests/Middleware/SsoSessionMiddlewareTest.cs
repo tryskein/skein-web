@@ -293,7 +293,7 @@ public class SsoSessionMiddlewareTest
             sp,
             NullLogger<SsoSessionMiddleware>.Instance);
 
-        foreach (var path in new[] { "/healthz", "/ready", "/metrics", "/mcp", "/api/auth/config" })
+        foreach (var path in new[] { "/healthz", "/ready", "/metrics", "/api/auth/config" })
         {
             var ctx = new DefaultHttpContext();
             ctx.Request.Path = path;
@@ -361,7 +361,6 @@ public class SsoSessionMiddlewareTest
     [InlineData("10.0.0.1", true, true, true, "/ready")]
     [InlineData("10.0.0.1", true, true, true, "/metrics")]
     [InlineData("10.0.0.1", true, true, true, "/api/auth/config")]
-    [InlineData("10.0.0.1", true, true, true, "/mcp")]
     public async Task OutsideTheTrustBoundary_NeitherSkeinApiNorTheIssuerIsReached_AndNextRuns(
         string peer, bool email, bool user, bool session, string path)
     {

@@ -8,7 +8,7 @@ using SkeinWeb.Middleware;
 namespace SkeinWeb.Tests.Middleware;
 
 /// <summary>
-/// Regression: when skein-api is unreachable the proxies log the failure, and
+/// Regression: when skein-api is unreachable the proxy logs the failure, and
 /// that log line must not carry a link token from the path or anything from
 /// the query string. Every value the line holds is checked — the rendered
 /// message, its structured fields and the fields of the active scopes.
@@ -104,34 +104,5 @@ public class ProxyFailureLogTest
 
         Assert.Equal(StatusCodes.Status502BadGateway, ctx.Response.StatusCode);
         AssertFailureLoggedWithoutSecrets(logger, "/ui/v1/invitations/{redacted}");
-    }
-
-    [Fact]
-    public async Task Agent_proxy_logs_the_masked_path()
-    {
-        var logger = new RecordingLogger<AgentProxyMiddleware>();
-        var middleware = new AgentProxyMiddleware(new StubHttpClientFactory(), Options(), logger);
-        var ctx = Request("/agent/v1/" + LinkToken);
-
-        await middleware.InvokeAsync(ctx, _ => Task.CompletedTask);
-
-        Assert.Equal(StatusCodes.Status502BadGateway, ctx.Response.StatusCode);
-        AssertFailureLoggedWithoutSecrets(logger, "/agent/v1/{redacted}");
-    }
-
-    [Fact]
-    public async Task Mcp_proxy_logs_the_path_without_the_query()
-    {
-        var logger = new RecordingLogger<McpProxyMiddleware>();
-        var middleware = new McpProxyMiddleware(new StubHttpClientFactory(), Options(), TimeProvider.System, logger);
-        var ctx = Request("/mcp");
-        ctx.Request.Method = "POST";
-        ctx.Request.Body = new MemoryStream();
-        ctx.Request.ContentLength = 0;
-
-        await middleware.InvokeAsync(ctx, _ => Task.CompletedTask);
-
-        Assert.Equal(StatusCodes.Status502BadGateway, ctx.Response.StatusCode);
-        AssertFailureLoggedWithoutSecrets(logger, "upstreamPath=/mcp");
     }
 }

@@ -138,7 +138,7 @@ internal sealed class SentinelStartupFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// The start of the real application and the agent bypass (R72), on the stand: the application
+/// The start of the real application, on the stand: the application
 /// serves once it is up, whatever the Redis topology behind <c>REDIS_URL</c>, and leaves the session
 /// rows it finds in Redis as they are.
 /// </summary>
@@ -232,10 +232,10 @@ public sealed class StandardStartupIntegrationTest
         }
     }
 
-    // ---- R72: /agent/v1 and /mcp do not touch the session; an ordinary path reads it ----------------
+    // ---- An ordinary path reads the session and renews its row ---------------------------------------
 
     [StartupFact]
-    public async Task TheAgentPath_NeverReadsOrRenewsTheTicket_WhileAnOrdinaryPathDoes()
+    public async Task AnOrdinaryPath_ReadsAndRenewsTheTicket()
     {
         await using var stand = await StartupStand.StartAsync(authMode: "keycloak", trusted: "127.0.0.1");
         Assert.True(await stand.App.WaitForHealthAsync(TimeSpan.FromSeconds(60)), stand.App.Output);
@@ -251,36 +251,9 @@ public sealed class StandardStartupIntegrationTest
         Assert.True(await stand.Db.KeyExpireAsync(key, TimeSpan.FromSeconds(60)));
         var before = (byte[])(await stand.Db.StringGetAsync(key))!;
 
-        // The agent path: no command names the key, the bytes and the lifetime are not written.
-        var lifetime = await stand.Db.KeyTimeToLiveAsync(key);
+        // An ordinary protected path reads the ticket and writes the row's lifetime, the bytes of the
+        // ticket stay.
         var mark = stand.Proxy.Commands().Count;
-        var provisions = stand.Api.Provisions;
-        var agent = await stand.SendAsync("/agent/v1/ping", cookie, null,
-            ("X-Auth-Request-User", "bob"), ("X-Auth-Request-Email", "bob@example.com"), ("X-Skein-Api-Key", "ska_test"));
-
-        Assert.Empty(agent.SetCookies);
-        Assert.DoesNotContain(stand.Proxy.Commands().Skip(mark), c => c.Mentions(key));
-        Assert.Equal(before, (byte[])(await stand.Db.StringGetAsync(key))!);
-        Assert.True(await stand.Db.KeyTimeToLiveAsync(key) <= lifetime, "the agent path wrote a new lifetime of the row");
-        Assert.Equal(provisions, stand.Api.Provisions);
-        Assert.Equal(1, stand.Api.AgentCalls);
-
-        // /mcp with the same cookie: the same — no new lifetime is written (the time left only goes down).
-        lifetime = await stand.Db.KeyTimeToLiveAsync(key);
-        mark = stand.Proxy.Commands().Count;
-        var mcp = await stand.SendAsync("/mcp", cookie, HttpMethod.Post, ("X-Skein-Api-Key", "ska_test"));
-
-        // The answer came from the application through to skein-api, not from an earlier refusal.
-        Assert.Equal(HttpStatusCode.OK, mcp.Status);
-        Assert.Equal(1, stand.Api.McpCalls);
-
-        Assert.DoesNotContain(stand.Proxy.Commands().Skip(mark), c => c.Mentions(key));
-        Assert.Equal(before, (byte[])(await stand.Db.StringGetAsync(key))!);
-        Assert.True(await stand.Db.KeyTimeToLiveAsync(key) <= lifetime, "/mcp wrote a new lifetime of the row");
-
-        // The distinguishing control on the same row: an ordinary protected path reads the ticket and
-        // writes the row's lifetime, the bytes of the ticket stay.
-        mark = stand.Proxy.Commands().Count;
         var ordinary = await stand.SendAsync("/api/auth/me", cookie);
         Assert.Equal(HttpStatusCode.OK, ordinary.Status);
         Assert.Contains(stand.Proxy.Commands().Skip(mark), c => c.Mentions(key));
