@@ -33,43 +33,6 @@ public static class SkeinHeaders
     public const string UserIsExternal = "X-Skein-User-Is-External";
 
     /// <summary>
-    /// MCP API-key authentication (R2.1). Carried verbatim from the MCP
-    /// client (Claude Code, Codex, etc.) through the BFF to skein-api.
-    /// The BFF does NOT trust this header for cookie-authenticated traffic
-    /// — it is read only by the /mcp proxy path.
-    /// </summary>
-    public const string ApiKey = "X-Skein-Api-Key";
-
-    /// <summary>
-    /// MCP standard session header (server-issued on initialize, echoed by
-    /// the client thereafter). Forwarded as-is on /mcp; the proxy does not
-    /// inspect or rewrite the value.
-    /// </summary>
-    public const string McpSessionId = "Mcp-Session-Id";
-
-    /// <summary>
-    /// Internal-surface marker for <c>/mcp</c>. The BFF stamps the value
-    /// <see cref="SurfaceInternal"/> on every request (sk-303.8 — this used
-    /// to be conditional on a Host-based allowlist, sk-163 S7a; see
-    /// <see cref="Middleware.McpProxyMiddleware"/> for why that was removed
-    /// rather than hardened). skein-api treats absence as PUBLIC and rejects
-    /// internal-owner api-keys there — the header still matters, only the
-    /// condition on stamping it is gone. Because this header is part of the
-    /// <see cref="Prefix"/> family it is stripped from inbound client
-    /// requests before the BFF sets its own value — a client can never forge
-    /// it. Must match the constant <c>HeaderSurface</c> in skein-api
-    /// (internal/auth/headers.go).
-    /// </summary>
-    public const string Surface = "X-Skein-Surface";
-
-    /// <summary>
-    /// The only <see cref="Surface"/> value that asserts the trusted internal
-    /// surface. Must match <c>SurfaceInternal</c> in skein-api
-    /// (internal/auth/headers.go) byte-for-byte.
-    /// </summary>
-    public const string SurfaceInternal = "internal";
-
-    /// <summary>
     /// Trusted client IP forwarded to skein-api on internal calls (sk-163 S9).
     /// The BFF stamps the value from <c>HttpContext.Connection.RemoteIpAddress</c>
     /// — i.e. the address resolved by the ForwardedHeaders middleware from the

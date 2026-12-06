@@ -40,7 +40,6 @@ public static class TrustedSsoRequest
         "/healthz",
         "/ready",
         "/metrics",
-        "/mcp",
         "/api/auth/config",
     };
 

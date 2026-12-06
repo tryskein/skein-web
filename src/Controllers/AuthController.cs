@@ -226,7 +226,7 @@ public sealed class AuthController : ControllerBase
         // so the public surface could never be probed as an internal-password
         // oracle. That allowlist was removed (it derived the decision from a
         // client-controlled header and never divided anything in this
-        // deployment — see McpProxyMiddleware for the fuller rationale), so
+        // deployment), so
         // every request now takes the "forward and let skein-api decide" path
         // that already ran under the allowlist's empty-by-default production
         // value.
@@ -367,7 +367,7 @@ public sealed class AuthController : ControllerBase
         // minting a cookie, so the public host could never confirm a valid
         // internal credential. Removed along with the allowlist it read
         // (client-controlled Request.Host, never actually divided anything in
-        // this deployment — see McpProxyMiddleware for the rationale): every
+        // this deployment): every
         // successful skein-api auth now mints a cookie the same way the
         // internal-host case always did.
 

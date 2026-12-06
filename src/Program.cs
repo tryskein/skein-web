@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 using NATS.Client.Core;
 using Prometheus;
@@ -181,10 +180,10 @@ builder.Services.AddHttpContextAccessor();
 // a privilege decision from Request.Host, a header the client controls, and
 // in the one deployment shape this service actually runs in (behind the
 // internal gateway, no public route) it never divided anything — every
-// configured host was already internal. See McpProxyMiddleware for where the
-// internal-surface marker is stamped now, and for the note on how to build
-// this boundary again on a server-controlled signal if a public surface ever
-// ships.
+// configured host was already internal. A privilege boundary between
+// surfaces, if one is ever needed again, is built on a signal the server
+// controls (the listener endpoint a request arrived on), never on a
+// Host-string allowlist.
 
 // sk-163 S9 — trusted proxy chain. Drives BOTH the ForwardedHeaders config
 // (below) and the per-IP throttle opt-in: the per-IP login bucket and the
@@ -203,23 +202,12 @@ var clientIpTrusted = trustedProxies.PerIpThrottleEnabled;
 // value — or a non-empty one without a single entry — stops the start here.
 var allowedHosts = AllowedHostsConfig.Parse(builder.Configuration[AllowedHostsConfig.SettingName]);
 
-// sk-608 — /mcp upstream headers timeout. Optional (a duration, not an
-// address or a secret), so it has a default; a set-but-invalid value throws
-// here, before the server binds a port. See docs/env-reference.md.
-var mcpUpstreamHeadersTimeout = SkeinApiOptions.ParseMcpUpstreamHeadersTimeout(
-    builder.Configuration["SKEIN_MCP_UPSTREAM_HEADERS_TIMEOUT_SECONDS"]);
-
 builder.Services.Configure<SkeinApiOptions>(o =>
 {
     o.Url = skeinApiUrl;
     o.InternalSecret = internalSecret;
     o.ClientIpTrusted = clientIpTrusted;
-    o.McpUpstreamHeadersTimeout = mcpUpstreamHeadersTimeout;
 });
-
-// McpProxyMiddleware schedules its headers timeout on this clock; tests swap
-// in a fake one. TryAdd: keep any registration the framework already made.
-builder.Services.TryAddSingleton(TimeProvider.System);
 
 builder.Services.AddTransient<InternalApiHandler>();
 
@@ -252,41 +240,6 @@ SkeinAccountsApiClient.Register(builder.Services, skeinApiUrl);
 // logging (paths carry invitation tokens) — see AddProxyHttpClient.
 ApiProxyMiddleware.AddProxyHttpClient(builder.Services, skeinApiUrl);
 
-// Dedicated client for the MCP proxy. NO InternalApiHandler (it would
-// inject X-Skein-User-* headers from the cookie principal, which is
-// wrong for /mcp where authentication is API-key-driven). NO Polly
-// retry: MCP responses are streaming + sometimes long-lived (SSE),
-// retrying mid-stream would corrupt the response. The McpProxyMiddleware
-// adds the X-Skein-Internal-Secret channel-auth header itself.
-//
-// Timeout is InfiniteTimeSpan: HttpClient.Timeout covers the WHOLE call
-// including response-body completion, so a finite value would kill
-// healthy SSE streams that legitimately stay open for the duration of a
-// long agent conversation. The per-attempt headers timeout (upstream
-// must return response headers within a fixed window) is enforced in
-// McpProxyMiddleware via a linked CancellationTokenSource — that is the
-// correct place to bound the connect/headers phase without capping the
-// stream length.
-builder.Services.AddHttpClient("skein-api-mcp", client =>
-{
-    client.BaseAddress = new Uri(skeinApiUrl);
-    client.Timeout = Timeout.InfiniteTimeSpan;
-});
-
-// Dedicated client for the agent data-plane proxy (/agent/v1/*, sk-142).
-// Identical config to "skein-api-mcp": NO InternalApiHandler (it would inject
-// X-Skein-User-* from the cookie principal, wrong for the api-key door), NO
-// Polly (the poll endpoint can degrade to a long-poll and a streaming body
-// must not be retried). Timeout is InfiniteTimeSpan because HttpClient.Timeout
-// would also bound the long-poll body; the connect/headers phase is bounded by
-// a linked CancellationTokenSource inside AgentProxyMiddleware. The middleware
-// adds X-Skein-Internal-Secret itself.
-builder.Services.AddHttpClient("skein-api-agent", client =>
-{
-    client.BaseAddress = new Uri(skeinApiUrl);
-    client.Timeout = Timeout.InfiniteTimeSpan;
-});
-
 // ---- OIDC-client options ------------------------------------------------------
 // The Authentication section now carries only what the BFF alone knows — its
 // OIDC client and the edge proxy's sign-out address; the mode is WebAuthMode
@@ -294,8 +247,8 @@ builder.Services.AddHttpClient("skein-api-agent", client =>
 // these through IOptions<SsoOptions>.
 builder.Services.Configure<SsoOptions>(builder.Configuration.GetSection(SsoOptions.SectionName));
 
-// Middleware — registered as transient (matches ApiProxyMiddleware /
-// McpProxyMiddleware) so its IServiceProvider dependency stays scoped
+// Middleware — registered as transient (matches ApiProxyMiddleware) so its
+// IServiceProvider dependency stays scoped
 // per-request.
 builder.Services.AddTransient<SsoSessionMiddleware>();
 builder.Services.AddTransient<SessionStoreFailureMiddleware>();
@@ -340,8 +293,6 @@ builder.Services.AddSkeinEdge(trustedProxies, allowedHosts);
 
 // ---- Reverse-proxy middleware ----------------------------------------------
 builder.Services.AddTransient<ApiProxyMiddleware>();
-builder.Services.AddTransient<McpProxyMiddleware>();
-builder.Services.AddTransient<AgentProxyMiddleware>();
 
 // Service-worker serving rule for /sw.js (root scope + Service-Worker-Allowed
 // + no-cache). A no-op when the SPA bundle is not co-hosted in wwwroot — the
@@ -494,23 +445,6 @@ app.UseHttpMetrics();
 // In the standard deployment (SPA hosted by the skein-frontend nginx image)
 // nginx answers /sw.js before it reaches the BFF, so this is a no-op there.
 app.UseMiddleware<ServiceWorkerMiddleware>();
-
-// MCP proxy runs BEFORE UseAuthentication: the /mcp endpoint
-// authenticates with X-Skein-Api-Key, NOT a cookie, so we don't want
-// the cookie middleware to attempt validation (it would set 401
-// challenges on unauthenticated MCP requests). The middleware
-// short-circuits on path mismatch, so REST + SPA traffic still flows
-// through UseAuthentication below.
-app.UseMiddleware<McpProxyMiddleware>();
-
-// Agent data-plane proxy (/agent/v1/*, sk-142) runs BEFORE UseAuthentication
-// for the same reason as the MCP proxy: external agents authenticate with a
-// short-lived monitor token on X-Skein-Api-Key (not a cookie), so the cookie
-// middleware must not attempt validation. Unlike /mcp (a single exact path),
-// /agent/v1 has sub-paths and is matched by segment boundary inside the
-// middleware; it short-circuits on any non-/agent/v1 path so REST + SPA
-// traffic still flows through UseAuthentication below.
-app.UseMiddleware<AgentProxyMiddleware>();
 
 // Early refusal when the session store fails technically while the session is
 // read: 502 before UseAuthentication's exception can escape, without Set-Cookie

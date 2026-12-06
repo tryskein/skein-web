@@ -136,10 +136,11 @@ public sealed record LogoutResponse(string? RedirectTo);
 /// was removed: it derived a privilege/UI signal from a header the client
 /// controls, and never actually divided anything in this deployment (both
 /// routes to skein-web go through the internal gateway; there is no public
-/// route). The field is gone rather than hardened — see
-/// <c>McpProxyMiddleware</c> for the fuller rationale and for where to build
-/// this kind of boundary again (on a server-controlled signal, e.g. listener
-/// port) if a public surface ever ships.
+/// route). The field is gone rather than hardened: a boundary a client can
+/// draw by choosing its Host header gives false confidence instead of none.
+/// If a public surface ever ships, this kind of boundary is rebuilt on a
+/// signal the server controls (e.g. the listener port), never on a Host-string
+/// allowlist.
 /// <para>
 /// sk-674.18 (US-18, D-7, K-14): the six behaviour fields above are NOT
 /// kept by skein-web. Every <c>GET /api/auth/config</c> reads them from
