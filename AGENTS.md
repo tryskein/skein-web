@@ -3,9 +3,10 @@
 .NET 10 BFF of Skein: cookie sessions with the ticket in Redis, login and
 account flows (`/api/auth/*`), the SignalR hub (`/hub`, fed from NATS), and a
 reverse proxy to skein-api for `/api/v1/*` (forwarded to skein-api's internal
-API `/ui/v1/*`), `/mcp`, `/agent/v1/*` and
-`/.well-known/oauth-protected-resource*`. It does not serve the SPA
-(skein-frontend does).
+API `/ui/v1/*`). It does not serve the SPA (skein-frontend does), and it is
+not on the path of programmatic clients: `/mcp`, `/agent/v1/*` and
+`/.well-known/oauth-protected-resource*` are served by skein-api's MCP
+listener directly.
 
 Cross-service rules (error codes, health endpoints, `PORT`, no env fallbacks,
 logging, git tags, compatibility between services) live in the umbrella
@@ -23,7 +24,7 @@ src/
 ├── Hubs/                  SkeinHub, NatsBridge, access control, delivery, HubMetrics
 ├── Health/                readiness probe (/ready)
 ├── Logging/               console formatter (logfmt, JSON errors, secret masking), LoggablePath
-├── Middleware/            ApiProxy, McpProxy, AgentProxy, SsoSession, ServiceWorker
+├── Middleware/            ApiProxy, SsoSession, ServiceWorker
 ├── appsettings*.json      logging and OIDC client defaults only — no addresses
 └── Tests/                 SkeinWeb.Tests.csproj (xUnit + Moq)
 docs/env-reference.md      every setting the service reads
@@ -62,7 +63,7 @@ internal; the browser reaches it through skein-frontend's nginx on `:8080`.
   a channel that forwards someone else's request (the `/api/v1` proxy, its
   shared `InternalApiHandler`) never sets it. Never derive a
   privilege decision from a client-controlled header such as `Host` (rationale
-  in `Middleware/McpProxyMiddleware.cs`). `SKEIN_TRUSTED_PROXIES` governs
+  in `README.md`, "Hybrid mode and external users"). `SKEIN_TRUSTED_PROXIES` governs
   `X-Forwarded-*` and, in the legacy trust-headers mode, which transport peers
   may send `X-Auth-Request-*` (`Middleware/SsoSessionMiddleware.cs`); the peer
   is the connection address recorded before forwarded headers apply

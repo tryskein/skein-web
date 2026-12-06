@@ -57,8 +57,10 @@ spellings are shown below; the environment form is the one used in deployments.
 
 #### `SKEIN_API_URL`
 
-- **Purpose:** base URL of skein-api. Used by the typed `SkeinApiClient`, by the
-  `/api/v1/*` reverse proxy (upstream `/ui/v1/*`), by the `/mcp` proxy and by the `/agent/v1` proxy.
+- **Purpose:** base URL of skein-api's internal port. Used by the typed
+  `SkeinApiClient` and by the `/api/v1/*` reverse proxy (upstream `/ui/v1/*`).
+  Programmatic clients (`/mcp`, `/agent/v1`) do not reach skein-api through
+  skein-web: they are served by skein-api's MCP listener.
 - **Required:** **yes** · **Default:** none · **Format:** absolute URL, e.g.
   `http://skein-api:5100`.
 - **If unset:** startup throws `SKEIN_API_URL is not set`.
@@ -176,40 +178,6 @@ spellings are shown below; the environment form is the one used in deployments.
 - **If set but not an absolute http(s) URL:** startup throws a
   `ValidationException` naming the variable, rather than shipping a snippet the
   agent operator would have to debug.
-
-#### `SKEIN_MCP_UPSTREAM_HEADERS_TIMEOUT_SECONDS`
-
-- **Purpose:** how long the `/mcp` proxy waits for skein-api to send response
-  headers. When it runs out, the proxy answers `504` with
-  `{"error":"upstream_timeout", …}` and drops the upstream connection. Only the
-  connect/headers phase is bounded; an SSE body that is already streaming is not
-  cut by it.
-- **Required:** no · **Default:** `120` · **Format:** whole number of seconds,
-  `30`–`3600`.
-- **If unset:** 120 seconds. It is not 30 (the old fixed value) because MCP calls
-  observed in production ran for 30 s or longer: the proxy cut them at 30 s while the
-  writes they carried were already committed, and the retried calls duplicated
-  them (sk-608). The window must cover the slowest legitimate call.
-- **If set but empty, not an integer or out of range:** startup throws
-  `InvalidOperationException` naming the variable.
-- **Careful — a timeout is not a failure.** A `POST` (or `DELETE`) that times
-  out has reached skein-api and may already be committed. The 504 body for such
-  a request carries `"outcome":"unknown"` next to `"error":"upstream_timeout"`;
-  a client must re-read the state before retrying a write, or it duplicates it.
-  The 502 `"error":"upstream_unavailable"` body carries the same field for the
-  same methods: a connection that breaks after the request was sent cannot be
-  told apart from one refused before it. `GET`/`HEAD`/`OPTIONS` get both bodies
-  without `outcome`.
-- **Related:** skein-api's batch tools stop their own loop at 20 s
-  (`batchLoopDeadline` in `skein-api/src/internal/mcp/tools/batch_deadline.go`),
-  sized to land inside this window. With the 120 s default it stays well below,
-  so that stop-and-report path keeps working; the lower bound of 30 is the
-  smallest window that still leaves it room. The
-  upper bound is the `proxy_read_timeout` of the `/mcp` location in
-  skein-frontend's `nginx.conf` — any proxy in front with a shorter read timeout
-  cuts the request first, with its own error instead of this body.
-- **Not covered:** the `/agent/v1` proxy (`AgentProxyMiddleware`) keeps its own
-  fixed 30 s headers timeout.
 
 #### `Nats__Name` (`Nats:Name` in appsettings)
 
@@ -334,7 +302,9 @@ spellings are shown below; the environment form is the one used in deployments.
   reaches the check without a host (HTTP/1.0) is refused with `invalid_host`; an
   HTTP/1.1 request without `Host` is refused by the server before the
   application, with a plain `400`. `/healthz`, `/ready` and `/metrics` never go
-  through the check — probes reach the pod by its address.
+  through the check — probes reach the pod by its address. The list covers only
+  skein-web's own paths: programmatic clients (`/mcp`, `/agent/v1`) are served by
+  skein-api's MCP listener, which does not check the host.
 - **Required:** no · **Default:** empty · **Format:** comma-separated host
   names, e.g. `skein.example.com,skein.internal.example.com`. Spaces around
   entries are dropped and empty entries between commas are ignored. An entry is
@@ -377,8 +347,8 @@ deployment still sets them, they are ignored.
 - **Purpose:** the idle limit of a browser session. A session ends when no
   request has read its ticket for this long. Every request from the browser to
   skein-web with the session counts, background requests of an open tab
-  included; static files, `/version.json`, `/mcp`, `/agent/v1` and frames of an
-  already open hub connection do not.
+  included; static files, `/version.json` and frames of an already open hub
+  connection do not.
 - **Required:** no · **Default:** `120` (5 days) · **Format:** whole number of
   hours, `1`–`8760`.
 - **If unset:** 120 hours.

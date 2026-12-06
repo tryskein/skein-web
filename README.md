@@ -15,15 +15,16 @@ service that sits between the browser and
 - **Live updates.** A SignalR hub at `/hub` relays skein-api's event stream from
   NATS to the browser, with a Redis backplane for multiple replicas.
 - **Reverse proxy** to skein-api for `/api/v1/*` (REST, forwarded to skein-api's
-  internal API `/ui/v1/*`), `/mcp` (MCP Streamable
-  HTTP), `/agent/v1/*` and the `/.well-known/oauth-protected-resource*`
-  metadata. Identity is forwarded as headers the BFF sets from the session;
-  inbound copies of those headers are stripped.
+  internal API `/ui/v1/*`). Identity is forwarded as headers the BFF sets
+  from the session; inbound copies of those headers are stripped.
 
 It does not serve the web UI: the SPA is the separate
 [skein-frontend](https://github.com/tryskein/skein-frontend) image (nginx),
-which also routes backend paths to skein-web. skein-web is not meant to be
-exposed directly.
+which also routes the browser's backend paths to skein-web. skein-web is not
+meant to be exposed directly. Programmatic clients (MCP agents and the
+notification monitor) do not go through skein-web: `/mcp`, `/agent/v1/*` and
+`/.well-known/oauth-protected-resource*` are served by skein-api's MCP
+listener.
 
 For how the three services fit together, see the umbrella repository's
 [README](https://github.com/tryskein/skein/blob/main/README.md) and
@@ -120,8 +121,6 @@ process in the umbrella's
 | GET / POST | `/api/auth/invitations/{token}`, `/api/auth/invitations/{token}/signup` | Preview an invitation / register by invitation |
 | GET | `/oauth2/start?rd=<path>` | OIDC challenge (native OIDC only) |
 | `*` | `/api/v1/*` | Proxied to skein-api as `/ui/v1/*`; needs a session cookie (401 without). The service path class — everything under `/api/v1/auth/` except `GET /api/v1/auth/me`, and everything under `/api/v1/hub/` and `/api/v1/internal/`, in any equivalent path form (letter case, repeated or trailing slashes, plain or encoded dot segments, encoded `/`, backslash) — answers 404 with or without a cookie and is never proxied |
-| `*` | `/mcp`, `/agent/v1/*` | Proxied to skein-api |
-| GET | `/.well-known/oauth-protected-resource[/mcp]` | Proxied to skein-api (RFC 9728 metadata, unauthenticated) |
 | WS | `/hub` | SignalR hub (live events, authenticated) |
 
 Each `/api/auth/*` action is documented in code with Swashbuckle annotations;
@@ -152,12 +151,9 @@ the `/api/v1` proxy, the hub and the `/api/auth/*` endpoints. The body depends o
 - in the trust-headers mode, a trusted-proxy request with both identity headers gets
   `{"error":"sso_unavailable","message":...}`, unless it is an explicit sign-in operation (login, sign-up,
   sign-up by invitation, completing a password reset) or one of the service paths that skip the SSO step
-  (`/healthz`, `/ready`, `/metrics`, `/api/auth/config`, `/mcp`, `/agent/v1`): those keep the
+  (`/healthz`, `/ready`, `/metrics`, `/api/auth/config`): those keep the
   `application/problem+json` form of their own endpoint. A failure to establish the session from the
   identity headers is `sso_provisioning_failed`.
-
-`/mcp` is not in this list: it is served before the session handler and authenticates separately with
-`X-Skein-Api-Key`, so a session store outage does not touch it.
 
 ## Configuration
 
@@ -232,9 +228,9 @@ SSO while external collaborators use password login.
 
 skein-web does not split a "public" and an "internal" surface by the request
 `Host`: that header is client-controlled, so it cannot carry a privilege
-decision. If a separately exposed surface is ever needed, it has to be built on
-a signal the server controls, such as the listener port (rationale in
-`src/Middleware/McpProxyMiddleware.cs`).
+decision: a boundary the client can draw by choosing its `Host` gives false
+confidence instead of none. If a separately exposed surface is ever needed, it
+has to be built on a signal the server controls, such as the listener port.
 
 #### Native OIDC settings
 
