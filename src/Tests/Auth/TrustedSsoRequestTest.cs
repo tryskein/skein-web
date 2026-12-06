@@ -57,6 +57,7 @@ public class TrustedSsoRequestTest
     [InlineData("/ready", TrustedPeer, "a@example.com", "alice", false)]
     [InlineData("/metrics", TrustedPeer, "a@example.com", "alice", false)]
     [InlineData("/api/auth/config", TrustedPeer, "a@example.com", "alice", false)]
+    [InlineData("/api/auth/config/", TrustedPeer, "a@example.com", "alice", false)]
     public void TrustHeadersMode_IsTrustedSsoOnlyWhenEveryConditionHolds(
         string path, string? peer, string? email, string? username, bool expected)
     {
