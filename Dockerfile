@@ -3,7 +3,7 @@
 # skein-web — .NET 10 BFF/Gateway. Hosts cookie session, SignalR Hub
 # (/hub), reverse-proxy for /api/v1/* → skein-api, and the auth
 # controllers (/api/auth/*). NO LONGER serves the React SPA — that
-# moved to a sibling skein-frontend image (nginx-unprivileged) in
+# moved to a sibling skein-frontend image (non-root nginx) in
 # May 2026. Rationale for the split:
 #   - Frontend-only changes (CSS, typo fixes) no longer roll the BFF,
 #     so live SignalR sessions survive a SPA-only release.
@@ -43,7 +43,15 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
 # Diagnostic utilities so operators can
 # debug a live container: HTTP probes, network reach, DB connectivity, DNS
 # resolution, and TCP port checks.
-RUN apk add --no-cache \
+#
+# `apk upgrade` first: a base image tag is rebuilt less often than Alpine
+# publishes security fixes, so its system packages (openssl — the TLS and
+# cryptography of .NET on Linux — busybox, …) can lag behind the repository.
+# This layer upgrades them to the versions the Alpine repository holds when
+# the layer runs; a rebuild that reuses the layer from the build cache keeps
+# the packages of the cached run.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
     curl \
     iputils-ping \
     postgresql16-client \

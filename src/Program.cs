@@ -532,7 +532,7 @@ app.MapHub<SkeinHub>("/hub").RequireAuthorization();
 app.UseMiddleware<ApiProxyMiddleware>();
 
 // NOTE: skein-web no longer serves the React SPA. The SPA lives in a
-// separate skein-frontend image (nginx-unprivileged) which is the
+// separate skein-frontend image (non-root nginx) which is the
 // public entrypoint; it path-routes /api/*, /hub, /oauth2/* here and
 // serves everything else as static. This image only carries auth
 // controllers, the SignalR Hub, and the api-proxy middleware — any
