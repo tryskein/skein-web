@@ -161,6 +161,13 @@ spellings are shown below; the environment form is the one used in deployments.
 - **Required:** **yes** · **Default:** none (`appsettings.json` deliberately
   carries no URL, only the connection name) · **Format:** `nats://host:port`.
 - **If unset:** startup throws `NATS_URL is not set`.
+- **TLS and failover:** the client uses its default TLS mode. A `tls://` or
+  `wss://` entry makes every server in the list, configured or discovered, require
+  TLS, so do not mix them with `nats://` entries. With TLS after INFO, cluster
+  members are taken only from the INFO received inside TLS: against nats-server
+  older than 2.12 a single URL leaves nothing to fail over to until membership
+  changes. List every cluster member, comma-separated, or upgrade the cluster
+  first.
 
 #### `SKEIN_MCP_URL`
 
