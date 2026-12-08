@@ -17,11 +17,11 @@
     <!-- xunit.v3.mtp-off: xUnit.net v3 without Microsoft Testing Platform, so
          `dotnet test` keeps running through VSTest and xunit.runner.visualstudio
          (the TRX logger, the test filter and the console summary stay as they are). -->
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageReference Include="Moq" Version="4.21.0" />
-    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
-    <PackageReference Include="NATS.Net" Version="3.3.2" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageReference Include="NATS.Net" Version="3.4.1" />
   </ItemGroup>
 
   <ItemGroup>
