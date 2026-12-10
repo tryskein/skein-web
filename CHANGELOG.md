@@ -2,6 +2,15 @@
 
 All notable changes to **skein-web** (.NET 10 BFF / API gateway).
 
+## [2.2.1] - 2026-12-10
+
+- Dependencies updated: NATS.Net 3.4.1, StackExchange.Redis 3.5.0 (sk-1172.2).
+- Security: the runtime image upgrades its Alpine system packages, including openssl (sk-1171).
+
+### Upgrade notes
+
+- With NATS.Net 3.4, a `tls://` or `wss://` entry in `NATS_URL` makes every server of the list require TLS, and a single TLS URL has no failover to other cluster members on nats-server older than 2.12; see env-reference (sk-1172.2).
+
 ## [2.2.0] - 2026-12-06
 
 - The MCP and task-monitor proxies are removed: `/mcp`, `/agent/v1` and the OAuth protected-resource documents are served by skein-api's MCP listener directly. skein-web now serves only the browser (sk-907.3).
