@@ -2,6 +2,11 @@
 
 All notable changes to **skein-web** (.NET 10 BFF / API gateway).
 
+## [2.2.2] - 2026-12-10
+
+- Security: ASP.NET Core packages 10.0.16 and `Microsoft.Bcl.Cryptography` 10.0.16 (CVE-2026-128145, a .NET denial of service) (sk-1217).
+- The tag 2.2.1 was not published: its release stopped on this advisory. Its changes ship in this version (sk-1217).
+
 ## [2.2.1] - 2026-12-10
 
 - Dependencies updated: NATS.Net 3.4.1, StackExchange.Redis 3.5.0 (sk-1172.2).
